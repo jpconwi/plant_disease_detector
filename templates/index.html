@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PlantMD — AI Plant Disease & Pest Detector</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --leaf: #2d5a27;
+            --leaf-light: #4a8c3f;
+            --leaf-pale: #8fbe5a;
+            --soil: #6b4226;
+            --soil-light: #a0673a;
+            --cream: #f5f0e8;
+            --cream-dark: #ede5d5;
+            --moss: #1a3318;
+            --gold: #c8971e;
+            --red-alert: #c0392b;
+            --amber: #d68910;
+            --insect-color: #e67e22;
+            --fruit-color: #e74c8b;
+            --bg: #0d1f0b;
+            --card: #111e0f;
+            --card-2: #152213;
+            --border: rgba(143, 190, 90, 0.15);
+            --text: #e8f0e5;
+            --muted: rgba(232, 240, 229, 0.55);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            font-family: 'DM Sans', sans-serif;
+            min-height: 100vh;
+            color: var(--text);
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 80% 60% at 20% 10%, rgba(45, 90, 39, 0.18) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 80% at 80% 90%, rgba(26, 51, 24, 0.25) 0%, transparent 55%),
+                radial-gradient(ellipse 40% 40% at 60% 40%, rgba(74, 140, 63, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .wrap {
+            position: relative;
+            z-index: 1;
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 3rem 1.5rem 4rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: fadeUp 0.8s ease both;
+        }
+
+        .logo-mark {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            margin-bottom: 1.2rem;
+        }
+
+        .leaf-icon {
+            width: 48px; height: 48px;
+            background: linear-gradient(135deg, var(--leaf-light), var(--leaf-pale));
+            border-radius: 60% 40% 70% 30% / 40% 60% 40% 60%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 20px rgba(74, 140, 63, 0.4);
+            animation: sway 4s ease-in-out infinite;
+        }
+
+        @keyframes sway {
+            0%, 100% { transform: rotate(-3deg); }
+            50% { transform: rotate(3deg); }
+        }
+
+        .brand-name {
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem;
+            color: var(--leaf-pale);
+            letter-spacing: -0.02em;
+        }
+
+        .brand-md { color: var(--gold); }
+
+        h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(1.8rem, 5vw, 3rem);
+            color: var(--text);
+            line-height: 1.15;
+            margin-bottom: 0.8rem;
+            letter-spacing: -0.03em;
+        }
+
+        h1 em { color: var(--leaf-pale); font-style: italic; }
+
+        .tagline {
+            color: var(--muted);
+            font-size: 1.05rem;
+            font-weight: 300;
+        }
+
+        /* Capability pills */
+        .cap-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-top: 1.2rem;
+        }
+
+        .cap-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.3rem 0.85rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+        }
+
+        .cap-pill.leaf {
+            background: rgba(143, 190, 90, 0.12);
+            border: 1px solid rgba(143, 190, 90, 0.3);
+            color: var(--leaf-pale);
+        }
+
+        .cap-pill.fruit {
+            background: rgba(231, 76, 139, 0.12);
+            border: 1px solid rgba(231, 76, 139, 0.3);
+            color: #f39;
+        }
+
+        .cap-pill.insect {
+            background: rgba(230, 126, 34, 0.12);
+            border: 1px solid rgba(230, 126, 34, 0.3);
+            color: #f0a500;
+        }
+
+        .powered-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: rgba(143, 190, 90, 0.10);
+            border: 1px solid rgba(143, 190, 90, 0.2);
+            color: var(--muted);
+            padding: 0.25rem 0.8rem;
+            border-radius: 2rem;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.68rem;
+            margin-top: 0.6rem;
+            letter-spacing: 0.05em;
+        }
+
+        /* Upload */
+        .upload-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 1.5rem;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            animation: fadeUp 0.8s ease 0.1s both;
+        }
+
+        .upload-zone {
+            border: 2px dashed rgba(143, 190, 90, 0.3);
+            border-radius: 1rem;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            display: block;
+        }
+
+        .upload-zone::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: radial-gradient(ellipse at center, rgba(74, 140, 63, 0.05) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .upload-zone:hover { border-color: var(--leaf-light); background: rgba(74, 140, 63, 0.06); }
+        .upload-zone:hover::before { opacity: 1; }
+        .upload-zone.drag-over { border-color: var(--leaf-pale); background: rgba(143, 190, 90, 0.1); transform: scale(1.01); }
+
+        .zone-icon { font-size: 3.5rem; margin-bottom: 1rem; display: block; filter: drop-shadow(0 4px 12px rgba(143, 190, 90, 0.3)); }
+        .zone-title { font-family: 'Playfair Display', serif; font-size: 1.3rem; color: var(--text); margin-bottom: 0.4rem; }
+        .zone-sub { color: var(--muted); font-size: 0.88rem; margin-bottom: 0.6rem; }
+
+        .zone-accepts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .zone-tag {
+            padding: 0.2rem 0.6rem;
+            border-radius: 0.4rem;
+            font-size: 0.72rem;
+            font-weight: 500;
+        }
+
+        .zone-tag.leaf { background: rgba(143,190,90,0.15); color: var(--leaf-pale); }
+        .zone-tag.fruit { background: rgba(231,76,139,0.15); color: #f39; }
+        .zone-tag.insect { background: rgba(230,126,34,0.15); color: #f0a500; }
+
+        #file-input { display: none; }
+
+        .btn-upload {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--leaf) 0%, var(--leaf-light) 100%);
+            color: white;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 2rem;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(45, 90, 39, 0.4);
+            pointer-events: none;
+        }
+
+        #preview-wrap { display: none; margin-top: 1.5rem; }
+        #preview-wrap img { width: 100%; max-height: 340px; object-fit: contain; border-radius: 0.75rem; border: 1px solid var(--border); }
+
+        .btn-analyze {
+            width: 100%;
+            margin-top: 1.2rem;
+            background: linear-gradient(135deg, var(--leaf-light) 0%, var(--leaf-pale) 100%);
+            color: var(--moss);
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 1rem;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 20px rgba(143, 190, 90, 0.3);
+            display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        }
+
+        .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(143, 190, 90, 0.45); }
+        .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* Loading */
+        #loading {
+            display: none;
+            text-align: center;
+            padding: 2.5rem;
+            animation: fadeUp 0.4s ease both;
+        }
+
+        .dna-spinner {
+            width: 52px; height: 52px;
+            margin: 0 auto 1.2rem;
+            position: relative;
+        }
+
+        .dna-spinner::before, .dna-spinner::after {
+            content: '';
+            position: absolute; inset: 0;
+            border-radius: 50%;
+            border: 3px solid transparent;
+        }
+
+        .dna-spinner::before { border-top-color: var(--leaf-pale); border-right-color: var(--leaf-pale); animation: spin 1s linear infinite; }
+        .dna-spinner::after { border-bottom-color: var(--gold); border-left-color: var(--gold); animation: spin 1s linear infinite reverse; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .loading-text { color: var(--muted); font-family: 'DM Mono', monospace; font-size: 0.85rem; letter-spacing: 0.05em; }
+        .loading-dots::after { content: ''; animation: dots 1.5s steps(4) infinite; }
+        @keyframes dots { 0%{content:''} 25%{content:'.'} 50%{content:'..'} 75%{content:'...'} 100%{content:''} }
+
+        /* Results */
+        #results { display: none; animation: fadeUp 0.6s ease both; }
+
+        /* Category badge */
+        .category-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.3rem 0.9rem;
+            border-radius: 2rem;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.8rem;
+        }
+
+        .category-badge.healthy { background: rgba(143,190,90,0.15); color: var(--leaf-pale); border: 1px solid rgba(143,190,90,0.3); }
+        .category-badge.insect { background: rgba(230,126,34,0.15); color: #f0a500; border: 1px solid rgba(230,126,34,0.3); }
+        .category-badge.fruit_disease { background: rgba(231,76,139,0.15); color: #f39; border: 1px solid rgba(231,76,139,0.3); }
+        .category-badge.leaf_disease { background: rgba(192,57,43,0.15); color: #e74c3c; border: 1px solid rgba(192,57,43,0.3); }
+        .category-badge.unknown { background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid rgba(255,255,255,0.1); }
+
+        .score-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 1.5rem;
+            padding: 2rem;
+            margin-bottom: 1.2rem;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 1.5rem;
+            align-items: center;
+        }
+
+        .score-ring { width: 100px; height: 100px; position: relative; flex-shrink: 0; }
+        .score-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .score-ring .track { fill: none; stroke: rgba(255,255,255,0.07); stroke-width: 8; }
+        .score-ring .fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1.2s ease; }
+
+        .score-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .score-num { font-family: 'Playfair Display', serif; font-size: 1.8rem; font-weight: 700; line-height: 1; }
+        .score-label { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+        .score-details h2 { font-family: 'Playfair Display', serif; font-size: 1.4rem; margin-bottom: 0.4rem; }
+
+        .status-pill {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            padding: 0.3rem 0.9rem; border-radius: 2rem;
+            font-size: 0.82rem; font-weight: 500; margin-bottom: 0.4rem;
+        }
+
+        .status-pill.healthy { background: rgba(143,190,90,0.15); color: var(--leaf-pale); border: 1px solid rgba(143,190,90,0.3); }
+        .status-pill.warning { background: rgba(214,137,16,0.15); color: var(--amber); border: 1px solid rgba(214,137,16,0.3); }
+        .status-pill.danger { background: rgba(192,57,43,0.15); color: #e74c3c; border: 1px solid rgba(192,57,43,0.3); }
+
+        .condition-label { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+        .diagnosis-card, .tips-card, .analyzed-image-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 1.5rem;
+            padding: 2rem;
+            margin-bottom: 1.2rem;
+        }
+
+        .section-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.2rem; }
+        .section-icon { width: 32px; height: 32px; background: rgba(143,190,90,0.15); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+        .section-title { font-family: 'Playfair Display', serif; font-size: 1.15rem; color: var(--text); }
+
+        #diagnosis-text { color: rgba(232,240,229,0.85); line-height: 1.75; font-size: 0.95rem; white-space: pre-line; }
+        #diagnosis-text strong { color: var(--leaf-pale); }
+
+        .tips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; }
+
+        .tip-chip {
+            background: var(--card-2);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 0.65rem 0.9rem;
+            font-size: 0.85rem;
+            color: rgba(232,240,229,0.8);
+            display: flex; align-items: center; gap: 0.5rem;
+            transition: all 0.2s;
+        }
+
+        .tip-chip:hover { border-color: rgba(143,190,90,0.3); background: rgba(143,190,90,0.06); }
+
+        .meta-bar {
+            display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;
+            padding: 1rem 1.5rem;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--muted);
+            margin-bottom: 1.2rem;
+        }
+
+        .meta-item { display: flex; align-items: center; gap: 0.4rem; }
+        .meta-sep { opacity: 0.3; }
+
+        .analyzed-image-card img { width: 100%; max-height: 260px; object-fit: contain; border-radius: 0.75rem; border: 1px solid rgba(255,255,255,0.05); }
+
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Info strip */
+        .info-strip { display: flex; gap: 1rem; margin-top: 2.5rem; flex-wrap: wrap; animation: fadeUp 0.8s ease 0.3s both; }
+
+        .info-chip {
+            flex: 1; min-width: 140px;
+            background: rgba(143,190,90,0.06);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .info-chip-icon { font-size: 1.5rem; margin-bottom: 0.4rem; }
+        .info-chip-title { font-size: 0.8rem; font-weight: 500; color: var(--leaf-pale); }
+        .info-chip-sub { font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--leaf); border-radius: 3px; }
+
+        @media (max-width: 600px) {
+            .score-card { grid-template-columns: 1fr; text-align: center; }
+            .score-ring { margin: 0 auto; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+
+    <header>
+        <div class="logo-mark">
+            <div class="leaf-icon">🌿</div>
+            <span class="brand-name">Plant<span class="brand-md">MD</span></span>
+        </div>
+        <h1>Diagnose Your Plant's <em>Health</em></h1>
+        <p class="tagline">Upload any plant photo — AI detects leaf diseases, fruit diseases, and insects</p>
+        <div class="cap-pills">
+            <span class="cap-pill leaf">🍃 Leaf Diseases</span>
+            <span class="cap-pill fruit">🍎 Fruit Diseases</span>
+            <span class="cap-pill insect">🐛 Insects & Bugs</span>
+        </div>
+        <div class="powered-badge">⚡ Powered by AirLLM + CLIP Vision</div>
+    </header>
+
+    <div class="upload-card">
+        <label class="upload-zone" id="drop-zone" for="file-input">
+            <span class="zone-icon">🔬</span>
+            <p class="zone-title">Drop a plant photo here</p>
+            <p class="zone-sub">or click anywhere in this box · JPG, PNG, WEBP</p>
+            <div class="zone-accepts">
+                <span class="zone-tag leaf">🍃 Leaf photo</span>
+                <span class="zone-tag fruit">🍎 Fruit photo</span>
+                <span class="zone-tag insect">🐛 Pest/bug photo</span>
+            </div>
+            <span class="btn-upload">Choose Photo</span>
+        </label>
+
+        <input type="file" id="file-input" accept="image/*">
+
+        <div id="preview-wrap">
+            <img id="preview-img" src="" alt="Plant preview">
+            <button class="btn-analyze" id="analyze-btn">
+                <span>🧬</span>
+                <span>Analyze Plant Health</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="loading">
+        <div class="dna-spinner"></div>
+        <p class="loading-text">Analyzing plant, fruit & pest data<span class="loading-dots"></span></p>
+    </div>
+
+    <div id="results">
+
+        <div class="analyzed-image-card">
+            <div class="section-head">
+                <div class="section-icon">📸</div>
+                <span class="section-title">Analyzed Sample</span>
+            </div>
+            <img id="result-image" src="" alt="Analyzed plant">
+        </div>
+
+        <div class="meta-bar">
+            <div class="meta-item">🤖 <span id="model-used">—</span></div>
+            <span class="meta-sep">|</span>
+            <div class="meta-item">⏱ <span id="analysis-time">—</span> ms</div>
+            <span class="meta-sep">|</span>
+            <div class="meta-item">🎯 Confidence: <span id="clip-confidence">—</span></div>
+        </div>
+
+        <div class="score-card">
+            <div class="score-ring">
+                <svg viewBox="0 0 100 100">
+                    <circle class="track" cx="50" cy="50" r="40"/>
+                    <circle class="fill" id="score-fill" cx="50" cy="50" r="40"
+                        stroke-dasharray="251.2"
+                        stroke-dashoffset="251.2"/>
+                </svg>
+                <div class="score-center">
+                    <span class="score-num" id="score-num">—</span>
+                    <span class="score-label">Health</span>
+                </div>
+            </div>
+            <div class="score-details">
+                <div class="category-badge" id="category-badge">🔄 Processing</div>
+                <h2 id="result-condition">Analyzing...</h2>
+                <div class="status-pill" id="status-pill">🔄 Processing</div>
+                <p class="condition-label" id="condition-label">Detected Condition</p>
+            </div>
+        </div>
+
+        <div class="diagnosis-card">
+            <div class="section-head">
+                <div class="section-icon" id="diagnosis-icon">🔬</div>
+                <span class="section-title" id="diagnosis-title">Expert Diagnosis</span>
+            </div>
+            <div id="diagnosis-text"></div>
+        </div>
+
+        <div class="tips-card">
+            <div class="section-head">
+                <div class="section-icon">💡</div>
+                <span class="section-title">Care & Action Reminders</span>
+            </div>
+            <div class="tips-grid" id="tips-grid"></div>
+        </div>
+
+    </div>
+
+    <div class="info-strip">
+        <div class="info-chip">
+            <div class="info-chip-icon">🧠</div>
+            <div class="info-chip-title">AirLLM Powered</div>
+            <div class="info-chip-sub">4-bit compressed LLM for expert diagnosis</div>
+        </div>
+        <div class="info-chip">
+            <div class="info-chip-icon">🎯</div>
+            <div class="info-chip-title">CLIP Vision</div>
+            <div class="info-chip-sub">Zero-shot plant & pest recognition</div>
+        </div>
+        <div class="info-chip">
+            <div class="info-chip-icon">🐛</div>
+            <div class="info-chip-title">Pest Detection</div>
+            <div class="info-chip-sub">Aphids, mites, whiteflies, caterpillars & more</div>
+        </div>
+        <div class="info-chip">
+            <div class="info-chip-icon">🍎</div>
+            <div class="info-chip-title">Fruit Analysis</div>
+            <div class="info-chip-sub">Rot, mold, scab, blight & physiological disorders</div>
+        </div>
+        <div class="info-chip">
+            <div class="info-chip-icon">🍃</div>
+            <div class="info-chip-title">25+ Conditions</div>
+            <div class="info-chip-sub">Leaf, fruit, and insect coverage</div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const fileInput = document.getElementById('file-input');
+    const dropZone = document.getElementById('drop-zone');
+    const previewWrap = document.getElementById('preview-wrap');
+    const previewImg = document.getElementById('preview-img');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const loading = document.getElementById('loading');
+    const results = document.getElementById('results');
+
+    let selectedFile = null;
+
+    fileInput.addEventListener('change', e => {
+        if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+
+    function handleFile(file) {
+        selectedFile = file;
+        const reader = new FileReader();
+        reader.onload = e => {
+            previewImg.src = e.target.result;
+            previewWrap.style.display = 'block';
+            results.style.display = 'none';
+        };
+        reader.readAsDataURL(file);
+    }
+
+    analyzeBtn.addEventListener('click', async () => {
+        if (!selectedFile) return;
+        analyzeBtn.disabled = true;
+        loading.style.display = 'block';
+        results.style.display = 'none';
+
+        const formData = new FormData();
+        formData.append('image', selectedFile);
+
+        try {
+            const res = await fetch('/analyze', { method: 'POST', body: formData });
+            const data = await res.json();
+            if (data.success) {
+                renderResults(data);
+            } else {
+                alert('Analysis failed: ' + (data.error || 'Unknown error'));
+            }
+        } catch (err) {
+            alert('Network error: ' + err.message);
+        } finally {
+            loading.style.display = 'none';
+            analyzeBtn.disabled = false;
+        }
+    });
+
+    const CATEGORY_META = {
+        healthy:      { icon: '🌿', title: 'Health Assessment',    emoji: '🌿' },
+        insect:       { icon: '🐛', title: 'Pest & Insect Report', emoji: '🐛' },
+        fruit_disease:{ icon: '🍎', title: 'Fruit Disease Report', emoji: '🍎' },
+        leaf_disease: { icon: '🔬', title: 'Leaf Disease Report',  emoji: '🍃' },
+        unknown:      { icon: '🔍', title: 'Analysis Report',      emoji: '🔍' },
+    };
+
+    function renderResults(data) {
+        results.style.display = 'block';
+        results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        const cat = data.category || 'unknown';
+        const meta = CATEGORY_META[cat] || CATEGORY_META.unknown;
+
+        document.getElementById('result-image').src = data.image_url;
+        document.getElementById('model-used').textContent = data.model_used;
+        document.getElementById('analysis-time').textContent = data.analysis_time_ms;
+        document.getElementById('clip-confidence').textContent = data.confidence;
+
+        // Category badge
+        const badge = document.getElementById('category-badge');
+        badge.className = `category-badge ${cat}`;
+        badge.textContent = `${meta.emoji} ${data.category_display}`;
+
+        // Condition name
+        let conditionName = data.condition;
+        // Clean up label for display
+        const removePatterns = [
+            'plant leaf with ','plant with ','plant ','fruit with ',
+            'rotten fruit with ',' on plant leaf',' on leaf underside',
+            ' on plant',' on stem',' on leaf',' on fruit',' in fruit',
+            ' on plant fruit',' cluster',' tunnels',' feeding damage',
+            ' larvae damage',' webbing'
+        ];
+        removePatterns.forEach(p => { conditionName = conditionName.replace(p, ''); });
+        conditionName = conditionName.replace(/\b\w/g, c => c.toUpperCase());
+        document.getElementById('result-condition').textContent = conditionName;
+        document.getElementById('condition-label').textContent = data.category_display;
+
+        // Diagnosis section header
+        document.getElementById('diagnosis-icon').textContent = meta.icon;
+        document.getElementById('diagnosis-title').textContent = meta.title;
+
+        // Status pill
+        const pill = document.getElementById('status-pill');
+        pill.className = 'status-pill';
+        const score = data.health_score;
+        if (score >= 80) {
+            pill.classList.add('healthy');
+            pill.textContent = '🟢 ' + data.status_text;
+        } else if (score >= 50) {
+            pill.classList.add('warning');
+            pill.textContent = '🟡 ' + data.status_text;
+        } else {
+            pill.classList.add('danger');
+            pill.textContent = '🔴 ' + data.status_text;
+        }
+
+        // Health ring
+        document.getElementById('score-num').textContent = score;
+        const fill = document.getElementById('score-fill');
+        fill.style.strokeDashoffset = 251.2 - (score / 100) * 251.2;
+        fill.style.stroke = score >= 80 ? '#8fbe5a' : score >= 50 ? '#d68910' : '#c0392b';
+
+        // Diagnosis text
+        document.getElementById('diagnosis-text').innerHTML = data.diagnosis
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\n/g, '<br>');
+
+        // Tips
+        document.getElementById('tips-grid').innerHTML = data.quick_tips
+            .map(tip => `<div class="tip-chip">${tip}</div>`)
+            .join('');
+    }
+</script>
+</body>
+</html>
